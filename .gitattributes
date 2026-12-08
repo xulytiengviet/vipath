@@ -1,0 +1,7 @@
+# Preserve byte-identical vendor files on every OS.
+vendor/cvnss/converter.cjs -text
+vendor/kifa/search.mjs -text
+*.mjs text eol=lf
+# Specific rules last: prevent any normalization of pinned sources.
+vendor/cvnss/converter.cjs -text
+vendor/kifa/search.mjs -text
