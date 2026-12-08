@@ -1,0 +1,13 @@
+{
+  "name": "vipath-lv4s",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node test.mjs",
+    "demo": "node cli.mjs"
+  }
+}
