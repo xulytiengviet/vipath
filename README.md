@@ -1,4 +1,4 @@
-# ViPath LV4S v0.3 — Ternary Graph Inference
+# ViPath LV4S v0.3.1 — Ternary Graph Inference
 Vietnamese diacritic restoration and spelling correction, developed in the CVNSS4.0 / KiFa ecosystem (Long Ngo).
 
 ## Run
@@ -20,3 +20,6 @@ Node.js >=22; no npm dependencies. `npm test`.
 
 ## Verification and limits
 Test suite uses fixed seed 20261208, 200 small lattices, exhaustive 243 paths each, five solvers, posterior marginals, CVN/CVSS collisions, typo examples, workers, and hash integrity. Demo corpus has 32 training sentences; demonstrations are not held-out accuracy. No Vcorplus full corpus, Vinkey 5-gram, trained neural checkpoint, automatic casing, word insertion/deletion, or complete Vietnamese grammar yet. Context score is co-occurrence, not semantic understanding. Spelling may be ambiguous; retain Top-K and review low-confidence changes. Candidate generation can miss rare words; no hard-pruning accuracy guarantee. Punctuation preserved but the language model can cross punctuation boundaries. Parallel performance not established. Use strict modes and protectedTerms for identifiers and proper names.
+
+## Recovery philosophy (LV4S-R)
+Reed–Solomon-inspired structured redundancy, uncertainty-aware adaptive list recovery and optional GF(256) parity sidecar filtering. No algebraic RS decoder or QR compatibility claim. See [Vietnamese algorithm description and API](docs/RECOVERY.md). Run `npm test` for both suites.
