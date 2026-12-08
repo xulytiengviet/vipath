@@ -28,7 +28,8 @@ function core(converter, search, parallelPass) {
    const q=converter.inspectWord(x,mode);
    if(q.sources.length)for(const w of new Set([q.selected,...q.candidates]))if(converter.fromCqn(w)[mode]===x)add(w,0,1,"oracle");
    if(!rows.size)add(raw,0,0,"oov");
-  }else{
+  }else if(mode==="plain"&&!/^[a-z]+$/i.test(x)){add(raw,0,0,"literal");}
+  else{
    const exact=mode==="tone"?m.tone.get(tone(x)):m.dict.get(b);
    for(const w of exact||[]){const p=(mode==="correct"&&x!==b&&l!==w)?0.4:0;add(display(w),p,1,"lexicon");}
    if(mode==="correct"&&/^[a-z]+$/.test(b)&&b.length>=3&&b.length<=24){
@@ -59,16 +60,19 @@ function core(converter, search, parallelPass) {
    const norm=w=>w===BOS||w===EOS?w:w.toLowerCase(),total=right.reduce((s,c)=>s+get(m.uni,norm(c.word))+1,0);
    const others=[...new Set(obs.filter((x,j)=>x!==null&&Math.abs(j-i)>1))];
    return left.flatMap(a=>right.map(c=>{const u=norm(a.word),v=norm(c.word),count=get(m.bi,key(u,v)),f=Math.log((count+1)/(get(m.out,u)+m.V)),b=Math.log((count+1)/(get(m.incoming,v)+m.V)),lex=v===EOS?0:-Math.log((get(m.uni,v)+1)/total),xs=others.filter(x=>x!==bare(v)),ctx=v===EOS||!xs.length?0:xs.reduce((s,x)=>s-Math.log((get(m.co,key(v,x))+1)/(get(m.doc,v)+2)),0)/xs.length;
-    return {p:a.word,w:c.word,cost:-(f+b)/2+.25*lex+.6*ctx+.4*(count?0:1)+c.penalty,logBigram:f,mask:Math.min(a.mask,c.mask)};
+    return {p:a.word,w:c.word,cost:-(f+b)/2+.25*lex+.6*ctx+.4*(count?0:1)+c.penalty,logBigram:f,mask:c.mask};
    }));});
   let g=scan(threshold===null?full:full.map(a=>a.filter(e=>e.logBigram>=threshold))),pruneFallback=!g.connected;if(pruneFallback)g=scan(full);if(!g.connected)throw Error("no path");const layers=g.layers;
+  // Ternary reachability scan: -1 cannot belong to any BOS-EOS path,
+  // 0 is a reachable literal/OOV, +1 is a reachable lexicon/oracle cell.
+  const tritScan=slots.map((s,i)=>{const live=new Set(layers[i].map(e=>e.w));return s.cells.map(c=>live.has(c.word)?c.mask:-1);});
   const [F,B]=parallel?await parallelPass(layers):[pass(layers),pass(layers,true)];const logZ=F.at(-1).get(EOS),logZBackward=B[0].get(BOS);if(!Number.isFinite(logZ)||Math.abs(logZ-logZBackward)>1e-8)throw Error("partition mismatch");
   const posterior=slots.map((s,i)=>s.choices.map(w=>({word:w,p:Math.exp((F[i+1].get(w)??N)+(B[i+1].get(w)??N)-logZ)})));
   const best=search(graph(layers),method),paths=topK(layers,K).map(r=>{const path=r.path.slice(0,-1),seg=segment(path,m);return {path,baseCost:r.cost,segmented:seg.words,score:r.cost+segWeight*seg.cost};});
   if(contextRanker){const c=await contextRanker(paths.map(r=>r.path));if(!Array.isArray(c)||c.length!==paths.length||c.some(x=>!Number.isFinite(x)))throw Error("bad context scores");paths.forEach((r,i)=>{r.score+=c[i];r.contextCost=c[i];});}paths.sort((a,b)=>a.score-b.score);
   const render=path=>{let pos=0,s="";for(let i=0;i<matches.length;i++){s+=text.slice(pos,matches[i].index)+path[i];pos=matches[i].index+matches[i][0].length;}return s+text.slice(pos);};
   const audits=audit?Object.fromEntries(["viterbi","dijkstra","astar","bellman-ford","floyd-warshall"].map(a=>[a,["bellman-ford","floyd-warshall"].includes(a)?oracle(layers,a):search(graph(layers),a).cost])):null;
-  return {text:render(paths[0].path),paths:paths.map(r=>({...r,text:render(r.path)})),posterior,slots,logZ,logZBackward,baseBestCost:best.cost,pruneFallback,edges:layers.flat().length,fullEdges:budget,audits,unknown:slots.filter(s=>s.cells.every(c=>c.mask===0&&c.kind==="oov")).map(s=>s.raw),optimality:"exact base Top-K on retained lattice; contextual and segmentation rerank only within K"};
+  return {text:render(paths[0].path),paths:paths.map(r=>({...r,text:render(r.path)})),posterior,slots,tritScan,logZ,logZBackward,baseBestCost:best.cost,pruneFallback,edges:layers.flat().length,fullEdges:budget,audits,unknown:slots.filter(s=>s.cells.every(c=>c.mask===0&&c.kind==="oov")).map(s=>s.raw),optimality:"exact base Top-K on retained lattice; contextual and segmentation rerank only within K"};
  }
  return {train,decode,pass,graph,topK,oracle,scan,segment,toTrit,fromTrit,edit1,bare,tone};
 }
